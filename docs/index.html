@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light dark" />
+  <title>Swiss Law Readability — Federal &amp; Cantonal Complexity Dashboard</title>
+  <meta name="description" content="Interactive readability and complexity scores for Swiss federal and cantonal laws in German, French, and Italian." />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="swiss-cross" aria-hidden="true">+</div>
+        <div>
+          <h1 data-i18n="title">Swiss Law Readability</h1>
+          <p class="subtitle" data-i18n="subtitle">Empirical readability &amp; complexity across Swiss federal and cantonal legislation (DE · FR · IT)</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <a class="nav-pill" href="https://mancap314.github.io/swiss-law-audit/" target="_blank" rel="noopener" data-i18n="navAudit">Swiss Law Audit ↗</a>
+        <a class="nav-pill" href="https://mancap314.github.io/swiss-law-verifier/" target="_blank" rel="noopener" data-i18n="navVerifier">Offline Verifier ↗</a>
+        <div class="lang-switch" id="lang-switch" role="group" aria-label="Interface language">
+          <button type="button" data-ui="en" class="active">EN</button>
+          <button type="button" data-ui="de">DE</button>
+          <button type="button" data-ui="fr">FR</button>
+          <button type="button" data-ui="it">IT</button>
+        </div>
+        <button class="icon-btn" id="theme-toggle" title="Toggle light/dark theme" aria-label="Toggle theme">◐</button>
+      </div>
+    </header>
+
+    <div id="loading" data-i18n="loading">Loading scored Swiss legislation…</div>
+
+    <main id="app" style="display:none;">
+      <!-- Fuzzy Search -->
+      <section class="search-section" aria-label="Search laws">
+        <div class="search-box">
+          <span aria-hidden="true" style="color:var(--text-muted);font-size:16px;">⌕</span>
+          <input id="search-input" type="search" autocomplete="off"
+                 placeholder="Fuzzy-search any Swiss law by title, abbreviation, or SR number (e.g. Bundesverfassung, 642.11, Steuergesetz ZH, code civil)…" />
+          <button id="search-clear" class="search-clear" type="button" data-i18n="clear">Clear</button>
+        </div>
+        <div class="search-meta">
+          <span id="search-hint" data-i18n="searchHint">Searches across all indexed federal &amp; cantonal acts (typo- &amp; accent-tolerant).</span>
+          <span id="search-count"></span>
+        </div>
+        <div id="search-results" class="search-results" role="listbox"></div>
+      </section>
+
+      <!-- Filters -->
+      <section class="filter-bar" aria-label="Filters">
+        <div class="metric-row">
+          <div class="fg fg-metric">
+            <label for="f-metric" data-i18n="lblMetric">Readability Metric</label>
+            <select id="f-metric">
+              <option value="lix" data-i18n="optLix">LIX (cross-language)</option>
+              <option value="nat" data-i18n="optNat">Native (WSTF / Kandel–Moles / Gulpease)</option>
+              <option value="r" data-i18n="optR">Rare Words % (Zipf &lt; 3.0)</option>
+              <option value="z" data-i18n="optZ">Mean Zipf Frequency (higher = easier)</option>
+              <option value="cu" data-i18n="optCu">Content Units / Sentence (cross-language)</option>
+              <option value="asl" data-i18n="optAsl">Avg. Sentence Length (words)</option>
+              <option value="lw" data-i18n="optLw">Long Words &gt; 6 chars (%)</option>
+              <option value="cpk" data-i18n="optCpk">Conditionals / 1,000 words</option>
+            </select>
+          </div>
+          <p id="metric-desc" class="metric-desc"></p>
+        </div>
+        <div class="fg">
+          <label for="f-canton" data-i18n="lblCanton">Jurisdiction</label>
+          <select id="f-canton"></select>
+        </div>
+        <div class="fg">
+          <label for="f-lang" data-i18n="lblLang">Language</label>
+          <select id="f-lang">
+            <option value="all" data-i18n="allLangs">All (DE / FR / IT)</option>
+            <option value="de">Deutsch (DE)</option>
+            <option value="fr">Français (FR)</option>
+            <option value="it">Italiano (IT)</option>
+          </select>
+        </div>
+        <div class="fg">
+          <label for="f-domain" data-i18n="lblDomain">Domain</label>
+          <select id="f-domain"></select>
+        </div>
+        <div class="fg">
+          <label for="f-type" data-i18n="lblType">Text Type</label>
+          <select id="f-type"></select>
+        </div>
+        <button id="f-reset" class="reset-btn" type="button" data-i18n="resetAll">Reset all</button>
+        <div id="metric-notice" class="metric-notice"></div>
+      </section>
+
+      <!-- KPIs -->
+      <section class="kpi-grid" id="kpi-grid"></section>
+
+      <!-- Map (full-width, matching swiss-law-audit) -->
+      <section class="card map-card" style="margin-bottom:18px;">
+        <div class="map-head">
+          <div>
+            <h2 class="card-title" data-i18n="mapTitle">Average Readability by Swiss Canton (All 26/26 Cantons)</h2>
+            <p class="card-sub" id="map-metric-line">Readability metric: <strong>LIX</strong> (mean)</p>
+            <p class="card-sub" id="map-sub" data-i18n="mapSub">Green = easier to read · Red = harder to read. Click any canton to filter the dashboard.</p>
+          </div>
+          <div class="map-legend">
+            <div class="map-bar" id="leg-bar" aria-hidden="true"></div>
+            <div class="map-legend-ticks" id="leg-ticks">
+              <span>—</span><span>—</span><span>—</span><span>—</span>
+            </div>
+          </div>
+        </div>
+        <div class="map-stage">
+          <svg id="canton-map" class="map-svg" viewBox="0 0 800 524" aria-label="Map of Swiss cantons colored by readability"></svg>
+        </div>
+        <div class="map-status">
+          <div id="map-status-text">Showing all jurisdictions (click a canton to filter).</div>
+          <div id="fed-badge" class="fed-badge" title="Click to filter to Federal (CH) acts"></div>
+        </div>
+      </section>
+
+      <!-- Historical Evolution + Domain Breakdown -->
+      <section class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title" data-i18n="histTitle">Historical Evolution (by Enactment Year)</h2>
+              <p class="card-sub" id="hist-sub" data-i18n="histSub">Median score (line) and p25–p75 band of currently active acts.</p>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <div class="seg-ctrl" id="bin-ctrl">
+                <button data-bin="5" class="active" type="button" data-i18n="bin5">5-yr</button>
+                <button data-bin="10" type="button" data-i18n="bin10">Decade</button>
+              </div>
+              <div class="seg-ctrl" id="span-ctrl">
+                <button data-from="1950" class="active" type="button">1950+</button>
+                <button data-from="1880" type="button">1880+</button>
+              </div>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <svg id="history-svg" aria-label="Historical readability trend chart"></svg>
+          </div>
+          <p class="chart-note" id="hist-note">
+            Note: Grouped by <strong>enactment year</strong> of currently active acts (reflecting their current consolidated text, so older statutes like the 1907 ZGB include later amendments). Only buckets with n ≥ 5 acts (≥ 100 words) are plotted.
+          </p>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title" data-i18n="domTitle">Readability by Legal Domain (SR 1–9)</h2>
+              <p class="card-sub" data-i18n="domSub">Mean score for active acts ≥ 100 words. Click a bar to filter.</p>
+            </div>
+          </div>
+          <div class="domain-list" id="domain-list"></div>
+        </div>
+      </section>
+
+      <!-- Tables -->
+      <section class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title" data-i18n="rankTitle">Jurisdiction Ranking</h2>
+              <p class="card-sub" data-i18n="rankSub">Click a column header to sort, or a row to filter.</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table id="canton-table">
+              <thead>
+                <tr>
+                  <th data-sort="j" data-i18n="thJurisd">Jurisd.</th>
+                  <th data-sort="n" class="num" data-i18n="thActs">Acts</th>
+                  <th data-sort="lix" class="num">LIX ▾</th>
+                  <th data-sort="r" class="num" data-i18n="thRare">Rare %</th>
+                  <th data-sort="nat" class="num" data-i18n="thNative">Native</th>
+                  <th data-sort="asl" class="num">ASL</th>
+                  <th data-sort="cpk" class="num" data-i18n="thCond">Cond/1k</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title" data-i18n="extTitle">Extreme Laws (within filters)</h2>
+              <p class="card-sub" data-i18n="extSub">Acts with at least 200 words.</p>
+            </div>
+            <div class="seg-ctrl" id="ext-ctrl">
+              <button data-mode="hard" class="active" type="button" data-i18n="extHard">Hardest</button>
+              <button data-mode="easy" type="button" data-i18n="extEasy">Easiest</button>
+              <button data-mode="long" type="button" data-i18n="extLong">Longest</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table id="extreme-table">
+              <thead>
+                <tr>
+                  <th data-i18n="thLaw">Law</th>
+                  <th class="num" data-i18n="thScore">Score</th>
+                  <th class="num" data-i18n="thWords">Words</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Methodology -->
+      <section class="card method">
+        <h2 class="card-title" data-i18n="methodTitle">Methodology &amp; Metrics</h2>
+        <div class="method-grid">
+          <div>
+            <h3 data-i18n="m1Title">Cross-Language: LIX (Björnsson, 1968)</h3>
+            <p id="m1-body"><code>LIX = (words / sentences) + 100 × (words &gt; 6 chars / words)</code>. Because it avoids syllable counting, LIX is comparable across German, French, and Italian. Scale: &lt; 40 easy, 40–50 medium, 50–60 difficult, &gt; 60 very difficult (typical of statutory law).</p>
+          </div>
+          <div>
+            <h3 data-i18n="m2Title">Language-Native Metrics</h3>
+            <p id="m2-body"><strong>DE:</strong> Wiener Sachtextformel 1 (WSTF, ~4–20 school-grade scale, higher = harder) + Amstad Flesch DE. <strong>FR:</strong> Kandel–Moles (0–100, higher = easier). <strong>IT:</strong> Gulpease (0–100, higher = easier, letter-based). Switch the Language filter to a single language to plot its native metric.</p>
+          </div>
+          <div>
+            <h3 data-i18n="m3Title">Lexical Rarity &amp; Cleaning</h3>
+            <p id="m3-body">Built: <span id="built-at">—</span>.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="tooltip" class="tooltip"></div>
+  <script src="i18n.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

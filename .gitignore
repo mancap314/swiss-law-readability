@@ -1,0 +1,4 @@
+data/raw/
+data/freq/
+node_modules/
+.DS_Store
