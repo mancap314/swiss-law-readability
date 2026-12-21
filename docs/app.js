@@ -103,7 +103,7 @@
     if (state.metric === 'cu') return { key: 'cu', col: C.cu, label: 'Content units/sent', higherIsHarder: true, fallback: false };
     if (state.metric === 'asl') return { key: 'asl', col: C.asl, label: 'ASL (words/sent)', higherIsHarder: true, fallback: false };
     if (state.metric === 'lw') return { key: 'lw', col: C.lw, label: 'Long words (%)', higherIsHarder: true, fallback: false };
-    if (state.metric === 'cpk') return { key: 'cpk', col: C.cpk, label: 'Cond./1k words', higherIsHarder: true, fallback: false };
+    if (state.metric === 'cpk') return { key: 'cpk', col: C.cpk, label: 'Cond./1k CU', higherIsHarder: true, fallback: false };
     return { key: 'lix', col: C.lix, label: 'LIX', higherIsHarder: true, fallback: false };
   }
 

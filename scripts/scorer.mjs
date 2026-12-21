@@ -40,12 +40,31 @@ function loadZipf(lang) {
 }
 
 const DE_FUGEN = ['', 's', 'es', 'n', 'en', 'e'];
+const DE_INFL = ['en', 'er', 'es', 'em', 'e', 's', 'n'];
+const FR_ELIDE = { lorsqu: 'lorsque', puisqu: 'puisque', quoiqu: 'quoique', jusqu: 'jusque', presqu: 'presque', quelqu: 'quelque' };
+const IT_ELIDE = { dev: 'deve', quest: 'questo', quell: 'quello', senz: 'senza', anch: 'anche', allor: 'allora', finch: 'finché', purch: 'purché', bench: 'benché', poich: 'poiché' };
+
+function deBaseZipf(w, zMap, floor) {
+  let best = zMap.has(w) ? zMap.get(w) : floor;
+  if (w.length >= 7 && best < 3.6) {
+    for (const suf of DE_INFL) {
+      if (w.endsWith(suf) && w.length - suf.length >= 5) {
+        const stem = w.slice(0, -suf.length);
+        const zs = zMap.get(stem);
+        if (zs && zs > best) best = zs;
+        const zse = zMap.get(stem + 'e');
+        if (zse && zse > best) best = zse;
+      }
+    }
+  }
+  return best;
+}
+
 function deCompoundZipf(w, zMap, floor, memo, depth = 0) {
   const key = depth === 0 ? w : `${w}:${depth}`;
   if (memo.has(key)) return memo.get(key);
-  const whole = zMap.has(w) ? zMap.get(w) : floor;
-  let best = whole;
-  if (depth < 2 && w.length >= 8 && whole < 3.6) {
+  let best = deBaseZipf(w, zMap, floor);
+  if (depth < 2 && w.length >= 8 && best < 3.6) {
     for (let i = 4; i <= w.length - 4; i++) {
       const zl = zMap.get(w.slice(0, i));
       if (!zl || zl <= best) continue;
@@ -203,8 +222,8 @@ function countSyllables(word, lang) {
 
 const CONDITIONAL_RE = {
   de: /\b(?:sofern|soweit|ausser|vorbehalten|sobald|falls|wenn|es sei denn|unter vorbehalt|vorbehältlich|abweichend|ausgenommen)\b/gi,
-  fr: /\b(?:pour autant|dans la mesure|sauf|sous réserve|si |à moins|lorsque|pourvu que|en dérogation|excepté|à l'exception)\b/gi,
-  it: /\b(?:sempre che|sempreché|nella misura|salvo|fatto salvo|fatta salva|fatti salvi|se |a meno che|qualora|purché|in deroga|eccetto|fatto)\b/gi,
+  fr: /\b(?:pour autant|dans la mesure|sauf|sous réserve|si |à moins|lorsque|lorsqu['’]|pourvu que|en dérogation|excepté|à l['’]exception)\b/gi,
+  it: /\b(?:sempre che|sempreché|nella misura|salvo|fatto salvo|fatta salva|fatti salvi|se |a meno che|qualora|purché|in deroga|eccetto)\b/gi,
 };
 
 export function scoreText(rawText, lang) {
@@ -239,8 +258,7 @@ export function scoreText(rawText, lang) {
   const lwPct = (100 * longWords) / nWords;
   const lix = asl + lwPct;
 
-  const condMatches = cleaned.match(CONDITIONAL_RE[lang] || CONDITIONAL_RE.de);
-  const condPer1k = Math.round(((condMatches ? condMatches.length : 0) * 10000) / nWords) / 10;
+  const condCount = (cleaned.match(CONDITIONAL_RE[lang] || CONDITIONAL_RE.de) || []).length;
 
   let native = null;
   let native2 = null; // secondary native metric (Amstad for DE)
@@ -279,6 +297,8 @@ export function scoreText(rawText, lang) {
     for (const part of pieces) {
       let w = part.toLowerCase().replace(/[^a-zäöüßéèêëàâîïôùûçìò]/g, '');
       if (lang === 'de') w = w.replace(/ß/g, 'ss');
+      if (lang === 'fr' && FR_ELIDE[w]) w = FR_ELIDE[w];
+      if (lang === 'it' && IT_ELIDE[w]) w = IT_ELIDE[w];
       if (w.length < 4) continue;
       const rawZ = zMap.has(w) ? zMap.get(w) : zFloor;
       // Skip ultra-common function words (Zipf >= 5.6) from content-word average
@@ -306,6 +326,8 @@ export function scoreText(rawText, lang) {
     .slice(0, 5)
     .map(x => x.orig)
     .join(', ');
+
+  const condPer1k = contentUnits >= 10 ? r1((condCount * 1000) / contentUnits) : r1((condCount * 1000) / nWords);
 
   return {
     w: nWords,
